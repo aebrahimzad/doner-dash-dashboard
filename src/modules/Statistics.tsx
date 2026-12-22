@@ -320,7 +320,7 @@ function exportCSV(groups: DayGroup[], monthLabel: string) {
     g.shifts.forEach((s) => {
       const net = s.revenue - s.cogs;
       const margin = s.revenue > 0 ? ((net / s.revenue) * 100).toFixed(1) : '0.0';
-      const shiftLabel = s.shift === 'evening' ? 'Evening' : 'Late Night';
+      const shiftLabel = s.shift === 'evening' ? 'Day' : 'Late Night';
       rows.push(`${g.logicalDate},${shiftLabel},${Math.round(s.revenue)},${Math.round(s.cogs)},${Math.round(net)},${margin}`);
     });
     if (g.shifts.length > 0) {
@@ -362,7 +362,7 @@ function exportPDF(groups: DayGroup[], monthLabel: string, totalRevenue: number,
     g.shifts.forEach((s) => {
       const net = s.revenue - s.cogs;
       const margin = s.revenue > 0 ? `${((net / s.revenue) * 100).toFixed(1)}%` : '--';
-      const shiftLabel = s.shift === 'evening' ? 'Evening (16:00-23:59)' : 'Late Night (00:00-06:00)';
+      const shiftLabel = s.shift === 'evening' ? 'Day (12:00-23:59)' : 'Late Night (00:00-06:00)';
       tableRows.push([
         g.dayLabel,
         shiftLabel,
@@ -814,7 +814,7 @@ export default function Statistics() {
                           <tr key={`${group.logicalDate}-${s.shift}`} className="hover:bg-surface-hover/50 transition-colors">
                             <td className="!pl-8 !py-2">
                               <span className="text-[11px] text-ink-tertiary">
-                                {s.shift === 'evening' ? 'Evening Shift (16:00–23:59)' : 'Late Night Shift (00:00–06:00)'}
+                                {s.shift === 'evening' ? 'Day Shift (12:00–23:59)' : 'Late Night Shift (00:00–06:00)'}
                               </span>
                               <span className="ml-2 text-[10px] text-ink-disabled">
                                 {s.orderCount} order{s.orderCount !== 1 ? 's' : ''}
