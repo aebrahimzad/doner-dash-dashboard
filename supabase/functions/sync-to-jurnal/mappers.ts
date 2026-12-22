@@ -15,7 +15,11 @@ import type {
 // ─── Trading date ───────────────────────────────────────────────────────────
 
 const UTC8_MS = 8 * 60 * 60 * 1000;
-/** Orders before this local hour belong to the previous trading day. */
+/**
+ * Orders before this local hour belong to the previous trading day.
+ * Trading hours are 12:00 – 06:00 the next day, so 06:00–11:59 is closed.
+ * Keep in step with src/utils/time.ts.
+ */
 export const TRADING_DAY_CUTOFF_HOUR = 6;
 
 /**

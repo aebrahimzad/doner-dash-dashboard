@@ -97,6 +97,15 @@ test('tradingDate counts 00:00–05:59 (UTC+8) as the previous day', () => {
   assert.equal(tradingDate('2026-12-31T18:00:00Z'), '2026-12-31'); // 02:00 on 1 Jan → still 31 Dec
 });
 
+test('tradingDate covers the 12:00 – 06:00 trading window', () => {
+  assert.equal(tradingDate('2026-12-22T04:00:00Z'), '2026-12-22'); // 12:00 opening → same day
+  assert.equal(tradingDate('2026-12-22T08:00:00Z'), '2026-12-22'); // 16:00 (old opening) → same day
+  assert.equal(tradingDate('2026-12-22T15:59:59Z'), '2026-12-22'); // 23:59:59 → same day
+  assert.equal(tradingDate('2026-12-22T16:00:00Z'), '2026-12-22'); // 00:00 → previous day
+  assert.equal(tradingDate('2026-12-22T21:59:59Z'), '2026-12-22'); // 05:59:59 close → previous day
+  assert.equal(tradingDate('2026-12-22T22:00:00Z'), '2026-12-23'); // 06:00 → new trading day
+});
+
 test('validateTransaction rejects bad input', () => {
   assert.equal(validateTransaction(txn).ok, true);
   assert.equal(validateTransaction({ ...txn, sales_date: '2026-02-30' }).ok, false);

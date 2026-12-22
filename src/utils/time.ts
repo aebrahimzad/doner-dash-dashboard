@@ -6,7 +6,10 @@
 // the +8 h shift, which is what put Bali-browser dates 16 hours off.)
 
 const WITA_OFFSET_MS = 8 * 60 * 60 * 1000;
-/** Orders before this WITA hour belong to the previous trading day. */
+/**
+ * Orders before this WITA hour belong to the previous trading day.
+ * Trading hours are 12:00 – 06:00 the next day, so 06:00–11:59 is closed.
+ */
 export const TRADING_DAY_CUTOFF_HOUR = 6;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

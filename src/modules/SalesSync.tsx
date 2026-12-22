@@ -65,9 +65,10 @@ interface ShiftPreset {
 }
 
 const SHIFT_PRESETS: ShiftPreset[] = [
-  { label: 'Evening Shift (18:00 - 23:59)',        startTime: '18:00', endTime: '23:59', crossesMidnight: false },
+  // Trading hours: 12:00 – 06:00 the next day (WITA).
+  { label: 'Day Shift (12:00 - 23:59)',            startTime: '12:00', endTime: '23:59', crossesMidnight: false },
   { label: 'Late Night Shift (00:00 - 06:00)',     startTime: '00:00', endTime: '06:00', crossesMidnight: false },
-  { label: 'Full Operating Day (18:00 - 06:00)',   startTime: '18:00', endTime: '06:00', crossesMidnight: true  },
+  { label: 'Full Operating Day (12:00 - 06:00)',   startTime: '12:00', endTime: '06:00', crossesMidnight: true  },
 ];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -105,7 +106,7 @@ export default function SalesSync() {
   const { showToast } = useToast();
   const [startDate, setStartDate] = useState(() => todayWita());
   const [endDate, setEndDate]     = useState(() => addDays(todayWita(), 1));
-  const [startTime, setStartTime] = useState('16:00');
+  const [startTime, setStartTime] = useState('12:00');
   const [endTime, setEndTime]     = useState('06:00');
   const [shiftIdx, setShiftIdx]   = useState(2);
 
