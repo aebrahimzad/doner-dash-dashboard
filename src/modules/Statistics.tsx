@@ -9,6 +9,7 @@ import autoTable from 'jspdf-autotable';
 import { supabase } from '../lib/supabase';
 import { useOutlet, ALL_LOCATIONS } from '../lib/outlet';
 import { formatIDR } from '../utils/formatting';
+import { parseOrderTimestamp } from '../utils/time';
 import { fetchISeller, fetchRecipeCosts, computeOrderCogs, setISellerErrorListener } from '../services/iseller';
 import type { RawOrder } from '../services/iseller';
 import { useToast } from '../lib/toast';
@@ -187,8 +188,10 @@ const witaFormatter = new Intl.DateTimeFormat('en-CA', {
 });
 
 function toWita(datetimeStr: string): { localDate: string; hour: number } {
-  const d = new Date(datetimeStr);
-  if (isNaN(d.getTime())) return { localDate: '', hour: 12 };
+  // iSeller timestamps without a zone are UTC; parse them the same way on every device.
+  const ms = parseOrderTimestamp(datetimeStr);
+  if (ms === null) return { localDate: '', hour: 12 };
+  const d = new Date(ms);
   const parts = witaFormatter.formatToParts(d);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
   const localDate = `${get('year')}-${get('month')}-${get('day')}`;
