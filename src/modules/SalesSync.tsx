@@ -3,6 +3,7 @@ import { RefreshCw, Clock, AlertCircle, ShoppingBag, CheckCircle2, ChevronRight,
 import * as XLSX from 'xlsx';
 import { formatIDR } from '../utils/formatting';
 import { useToast } from '../lib/toast';
+import { addDays, formatWita, parseOrderTimestamp, todayWita, tradingDate, witaWallClockToEpoch } from '../utils/time';
 
 interface OrderDetail {
   product_name: string;
@@ -39,37 +40,8 @@ const SHIFT_PRESETS: ShiftPreset[] = [
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-function nowUTC8() {
-  return new Date(Date.now() + UTC8_OFFSET_MS);
-}
-
-function todayUTC8() {
-  return nowUTC8().toISOString().slice(0, 10);
-}
-
-function tomorrowUTC8() {
-  const d = nowUTC8();
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
 function toDatetimeLocal(dateStr: string, time: string) {
   return `${dateStr}T${time}`;
-}
-
-function nextDay(dateStr: string) {
-  const d = new Date(dateStr + 'T00:00:00');
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
-const UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-function toEpoch(s: string): number {
-  const normalized = s.replace(' ', 'T').replace('Z', '').split('.')[0];
-  const full = normalized.length === 10 ? normalized + 'T00:00:00' :
-               normalized.length === 16 ? normalized + ':00' : normalized;
-  return new Date(full).getTime();
 }
 
 function mapDetail(d: any): OrderDetail {
@@ -79,23 +51,6 @@ function mapDetail(d: any): OrderDetail {
     quantity: Number(d.quantity ?? d.Quantity ?? d.qty ?? d.Qty ?? 0),
     base_price: Number(d.base_price ?? d.basePrice ?? d.BasePrice ?? d.price ?? d.Price ?? d.unit_price ?? d.UnitPrice ?? 0),
   };
-}
-
-function formatDate(raw: string): string {
-  if (!raw || raw === '--') return '--';
-  try {
-    const date = new Date(raw);
-    if (isNaN(date.getTime())) return raw;
-    date.setHours(date.getHours() + 8);
-    const day = date.getDate().toString().padStart(2, '0');
-    const month = date.toLocaleString('en-GB', { month: 'short' });
-    const year = date.getFullYear();
-    const hours = date.getHours().toString().padStart(2, '0');
-    const minutes = date.getMinutes().toString().padStart(2, '0');
-    return `${day} ${month} ${year} at ${hours}:${minutes}`;
-  } catch {
-    return raw;
-  }
 }
 
 function formatDatetimeDisplay(dt: string): string {
@@ -116,8 +71,8 @@ function formatDatetimeDisplay(dt: string): string {
 
 export default function SalesSync() {
   const { showToast } = useToast();
-  const [startDate, setStartDate] = useState(() => todayUTC8());
-  const [endDate, setEndDate]     = useState(() => tomorrowUTC8());
+  const [startDate, setStartDate] = useState(() => todayWita());
+  const [endDate, setEndDate]     = useState(() => addDays(todayWita(), 1));
   const [startTime, setStartTime] = useState('12:00');
   const [endTime, setEndTime]     = useState('06:00');
   const [shiftIdx, setShiftIdx]   = useState(2);
@@ -145,7 +100,7 @@ export default function SalesSync() {
     setStartTime(preset.startTime);
     setEndTime(preset.endTime);
     if (preset.crossesMidnight) {
-      setEndDate(nextDay(startDate));
+      setEndDate(addDays(startDate, 1));
     } else {
       setEndDate(startDate);
     }
@@ -173,6 +128,15 @@ export default function SalesSync() {
 
     const resolvedStart = toDatetimeLocal(startDate, startTime);
     const resolvedEnd = toDatetimeLocal(endDate, endTime);
+    const startMs = witaWallClockToEpoch(resolvedStart);
+    const endMs = witaWallClockToEpoch(resolvedEnd);
+    if (endMs <= startMs) {
+      const msg = 'End date & time must be after the start. Check the dates: a shift ending at 06:00 ends on the next day.';
+      setError(msg);
+      showToast(msg);
+      setLoading(false);
+      return;
+    }
 
     setSyncRange({ start: resolvedStart, end: resolvedEnd });
 
@@ -222,24 +186,20 @@ export default function SalesSync() {
       });
 
       mapped.sort((a, b) => {
-        const timeA = new Date(a.date).getTime() || 0;
-        const timeB = new Date(b.date).getTime() || 0;
+        const timeA = parseOrderTimestamp(a.date) ?? 0;
+        const timeB = parseOrderTimestamp(b.date) ?? 0;
         if (timeA !== timeB) return timeA - timeB;
         const numA = parseInt(a.reference.replace(/[^0-9]/g, ''), 10) || 0;
         const numB = parseInt(b.reference.replace(/[^0-9]/g, ''), 10) || 0;
         return numA - numB;
       });
 
-      // Filter orders by UTC+8-adjusted timestamps on the frontend
-      const startMs = toEpoch(resolvedStart);
-      const endMs = toEpoch(resolvedEnd);
+      // Compare real instants: the range is Bali wall-clock time, whatever
+      // time zone this device is set to.
       const filtered = mapped.filter((o) => {
-        const raw = o.date;
-        if (!raw || raw === '--') return true;
-        const ms = new Date(raw).getTime();
-        if (isNaN(ms)) return true;
-        const utc8Ms = ms + UTC8_OFFSET_MS;
-        return utc8Ms >= startMs && utc8Ms <= endMs;
+        const ms = parseOrderTimestamp(o.date);
+        if (ms === null) return true;
+        return ms >= startMs && ms <= endMs;
       });
 
       setRawCount(mapped.length);
@@ -258,19 +218,12 @@ export default function SalesSync() {
   function handleExportExcel() {
     if (!orders || orders.length === 0) return;
     const rows = orders.map((o) => {
-      const txDate = new Date(o.date);
-      const isValid = !isNaN(txDate.getTime());
-      if (isValid) txDate.setHours(txDate.getHours() + 8);
-
-      const dateTransaction = isValid ? formatDate(o.date) : '--';
+      const isValid = parseOrderTimestamp(o.date) !== null;
+      const dateTransaction = isValid ? formatWita(o.date) : '--';
 
       const salesDate = (() => {
         if (!isValid) return '--';
-        const d = new Date(txDate);
-        if (d.getHours() < 6) d.setDate(d.getDate() - 1);
-        const dd = d.getDate().toString().padStart(2, '0');
-        const mm = (d.getMonth() + 1).toString().padStart(2, '0');
-        const yyyy = d.getFullYear();
+        const [yyyy, mm, dd] = tradingDate(o.date).split('-');
         return `SALES ${dd}/${mm}/${yyyy}`;
       })();
 
@@ -473,7 +426,7 @@ export default function SalesSync() {
                             </td>
                             <td>
                               <span className="text-xs text-ink-secondary">
-                                {formatDate(o.date)}
+                                {formatWita(o.date)}
                               </span>
                             </td>
                             <td>
